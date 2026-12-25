@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ပဂံအင်ပါယာ — Animal 3D Story Game</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      overflow: hidden;
+      background: #1a0f0a;
+      font-family: system-ui, -apple-system, sans-serif;
+      color: #fff6e5;
+    }
+    #hud {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      background: rgba(24, 14, 9, 0.72);
+      border: 1px solid rgba(245, 190, 95, 0.45);
+      border-radius: 12px;
+      padding: 12px 16px;
+      backdrop-filter: blur(6px);
+      z-index: 10;
+      max-width: 320px;
+    }
+    #hud h1 { font-size: 16px; color: #ffd166; margin-bottom: 4px; }
+    #hud p { font-size: 12px; opacity: 0.9; line-height: 1.4; }
+    #story-box {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(760px, calc(100% - 32px));
+      background: rgba(24, 14, 9, 0.86);
+      border: 1px solid rgba(245, 190, 95, 0.6);
+      border-radius: 16px;
+      padding: 18px 22px;
+      backdrop-filter: blur(8px);
+      z-index: 20;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.5);
+    }
+    #speaker {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      color: #ffb703;
+      margin-bottom: 6px;
+    }
+    #dialogue {
+      font-size: 16px;
+      line-height: 1.6;
+      margin-bottom: 14px;
+    }
+    #choices {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    button.choice-btn {
+      background: linear-gradient(135deg, #b5651d, #7f4312);
+      color: #fff8eb;
+      border: 1px solid rgba(255, 214, 120, 0.55);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+    button.choice-btn:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.12);
+    }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <h1>ပဂံအင်ပါယာ (Animal 3D)</h1>
+    <p>WASD / Arrows: ခြင်္သေ့စစ်သူကြီး လမ်းလျှောက်ရန်<br>Mouse Drag: ကင်မရာလှည့်ရန်</p>
+  </div>
+
+  <div id="story-box">
+    <div id="speaker"></div>
+    <div id="dialogue"></div>
+    <div id="choices"></div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+
+    // --- Scene & Sunset Bagan Atmosphere ---
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xe69c5b);
+    scene.fog = new THREE.FogExp2(0xe29b5e, 0.014);
+
+    const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 250);
+    camera.position.set(0, 8, 18);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    document.body.appendChild(renderer.domElement);
+
+    // --- Lights ---
+    const hemi = new THREE.HemisphereLight(0xffe6c7, 0x6b4423, 0.9);
+    scene.add(hemi);
+
+    const sun = new THREE.DirectionalLight(0xffb35c, 2.2);
+    sun.position.set(25, 18, -30);
+    sun.castShadow = true;
+    scene.add(sun);
+
+    // --- Ground (Bagan Plains) ---
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(240, 240),
+      new THREE.MeshStandardMaterial({ color: 0xc98a4b, roughness: 0.95 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // --- Bagan Stupa / Temple Builder ---
+    function createStupa(scale = 1) {
+      const group = new THREE.Group();
+      const brick = new THREE.MeshStandardMaterial({ color: 0x9c4a27, roughness: 0.9 });
+      const gold = new THREE.MeshStandardMaterial({ color: 0xf4c430, metalness: 0.6, roughness: 0.3 });
+
+      const base = new THREE.Mesh(new THREE.BoxGeometry(6 * scale, 2.2 * scale, 6 * scale), brick);
+      base.position.y = 1.1 * scale;
+      base.castShadow = true;
+      group.add(base);
+
+      const mid = new THREE.Mesh(new THREE.BoxGeometry(4.2 * scale, 2.2 * scale, 4.2 * scale), brick);
+      mid.position.y = 3.3 * scale;
+      mid.castShadow = true;
+      group.add(mid);
+
+      const bell = new THREE.Mesh(new THREE.ConeGeometry(2.3 * scale, 4.5 * scale, 16), brick);
+      bell.position.y = 6.6 * scale;
+      bell.castShadow = true;
+      group.add(bell);
+
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(0.7 * scale, 3.2 * scale, 12), gold);
+      spire.position.y = 10.3 * scale;
+      group.add(spire);
+
+      return group;
+    }
+
+    const stupaCoords = [
+      [-18, -14, 1.3], [16, -22, 1.6], [-32, -38, 1.1],
+      [28, -8, 0.9], [0, -45, 2.0], [-10, 12, 0.7]
+    ];
+    stupaCoords.forEach(([x, z, s]) => {
+      const stupa = createStupa(s);
+      stupa.position.set(x, 0, z);
+      scene.add(stupa);
+    });
+
+    // --- Stylized Animal Character Builder ---
+    function createAnimal({ bodyColor, maneColor = null, trunk = false, scale = 1 }) {
+      const root = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.7 });
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.3, 2.4), mat);
+      body.position.y = 1.5;
+      body.castShadow = true;
+      root.add(body);
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.15, 1.2), mat);
+      head.position.set(0, 2.25, 1.35);
+      head.castShadow = true;
+      root.add(head);
+
+      if (maneColor) {
+        const mane = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(1.05, 0),
+          new THREE.MeshStandardMaterial({ color: maneColor, roughness: 0.85 })
+        );
+        mane.position.set(0, 2.25, 1.05);
+        root.add(mane);
+      }
+
+      if (trunk) {
+        const trunkMesh = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.4, 0.5), mat);
+        trunkMesh.position.set(0, 1.55, 2.05);
+        trunkMesh.rotation.x = 0.25;
+        root.add(trunkMesh);
+      }
+
+      const legGeo = new THREE.BoxGeometry(0.38, 1.1, 0.38);
+      const legOffsets = [[-0.5, 0.55, 0.8], [0.5, 0.55, 0.8], [-0.5, 0.55, -0.8], [0.5, 0.55, -0.8]];
+      legOffsets.forEach(([x, y, z]) => {
+        const leg = new THREE.Mesh(legGeo, mat);
+        leg.position.set(x, y, z);
+        leg.castShadow = true;
+        root.add(leg);
+      });
+
+      root.scale.setScalar(scale);
+      return root;
+    }
+
+    // Player: General Lion
+    const player = createAnimal({ bodyColor: 0xd98a2b, maneColor: 0x5c2c0c, scale: 1.0 });
+    player.position.set(0, 0, 6);
+    scene.add(player);
+
+    // NPC: Royal Elephant
+    const elephant = createAnimal({ bodyColor: 0x7a7d85, trunk: true, scale: 1.35 });
+    elephant.position.set(3.5, 0, -4);
+    elephant.rotation.y = Math.PI;
+    scene.add(elephant);
+
+    // --- Story Nodes ---
+    const story = {
+      start: {
+        speaker: 'ဇာတ်ကြောင်း',
+        text: 'နေဝင်ဆည်းဆာအောက်က ပဂံလွင်ပြင်မှာ ခြင်္သေ့စစ်သူကြီး သီဟ မတ်တပ်ရပ်နေတယ်။ ရှေ့က စေတီဟောင်းအနီးမှာ ဆင်တော်မင်း စောင့်ကြိုနေတယ်။',
+        camTarget: new THREE.Vector3(1.5, 2.2, 1),
+        choices: [
+          { label: 'ဆင်တော်မင်းဆီ ချဉ်းကပ်မယ်', next: 'meet_elephant' },
+          { label: 'စေတီရွှေထီးကို အရင်ကြည့်မယ်', next: 'look_stupa' }
+        ]
+      },
+      look_stupa: {
+        speaker: 'ခြင်္သေ့စစ်သူကြီး သီဟ',
+        text: 'ဒီပုထိုးတော်တွေက ငါတို့အင်ပါယာရဲ့ နှလုံးသားပဲ။ ညမမှောင်ခင် မိန့်တော်ကို နားထောင်ရမယ်။',
+        camTarget: new THREE.Vector3(0, 6, -22),
+        choices: [
+          { label: 'ဆင်တော်မင်းဆီ သွားမယ်', next: 'meet_elephant' }
+        ]
+      },
+      meet_elephant: {
+        speaker: 'ဆင်တော်မင်း ဧရာ',
+        text: 'စစ်သူကြီး သီဟ… မြောက်ဘက်တောင်ကြားမှာ ကျားသူပုန်တွေ စုဝေးနေတယ်။ ငြိမ်းချမ်းရေးလမ်းကို ရွေးမလား၊ စစ်ရေးပြင်မလား။',
+        camTarget: new THREE.Vector3(2.0, 2.5, -2.5),
+        choices: [
+          { label: 'သံတမန်အဖွဲ့ စေလွှတ်မယ် (Peace)', next: 'ending_peace' },
+          { label: 'ခြင်္သေ့တပ်ကို ဦးဆောင်မယ် (War)', next: 'ending_war' }
+        ]
+      },
+      ending_peace: {
+        speaker: 'အဆုံးသတ် — ရွှေငြိမ်းချမ်းရေး',
+        text: 'စကားလုံးတွေနဲ့ သဘောတူညီချက် ရခဲ့တယ်။ ပဂံလွင်ပြင်မှာ မီးရှူးတိုင်တွေ ထွန်းညှိပြီး အင်ပါယာသစ် စတင်ခဲ့ပြီ။',
+        camTarget: new THREE.Vector3(0, 5, -10),
+        choices: [
+          { label: 'ပြန်စမယ်', next: 'start' }
+        ]
+      },
+      ending_war: {
+        speaker: 'အဆုံးသတ် — ခြင်္သေ့ဟိန်းသံ',
+        text: 'စစ်စည်သံတွေ ထွက်ပေါ်လာတယ်။ သီဟနဲ့ ဧရာတို့ တပ်မဟာက တောင်ကြားကို ကာကွယ်ဖို့ ချီတက်သွားကြတယ်။',
+        camTarget: new THREE.Vector3(0, 4, -14),
+        choices: [
+          { label: 'ပြန်စမယ်', next: 'start' }
+        ]
+      }
+    };
+
+    let camLookAt = new THREE.Vector3(1.5, 2.2, 1);
+
+    function renderNode(key) {
+      const node = story[key];
+      document.getElementById('speaker').textContent = node.speaker;
+      document.getElementById('dialogue').textContent = node.text;
+      camLookAt.copy(node.camTarget);
+
+      const choicesEl = document.getElementById('choices');
+      choicesEl.innerHTML = '';
+      node.choices.forEach((c) => {
+        const btn = document.createElement('button');
+        btn.className = 'choice-btn';
+        btn.textContent = c.label;
+        btn.onclick = () => {
+          if (c.next === 'meet_elephant') {
+            player.position.set(1.2, 0, -0.5);
+          } else if (c.next === 'start') {
+            player.position.set(0, 0, 6);
+          }
+          renderNode(c.next);
+        };
+        choicesEl.appendChild(btn);
+      });
+    }
+    renderNode('start');
+
+    // --- Controls ---
+    const keys = {};
+    window.addEventListener('keydown', (e) => (keys[e.code] = true));
+    window.addEventListener('keyup', (e) => (keys[e.code] = false));
+
+    let isDragging = false;
+    let prevX = 0, prevY = 0;
+    let yaw = 0, pitch = 0.35;
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      prevX = e.clientX;
+      prevY = e.clientY;
+    });
+    window.addEventListener('pointerup', () => (isDragging = false));
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      yaw -= (e.clientX - prevX) * 0.006;
+      pitch = THREE.MathUtils.clamp(pitch + (e.clientY - prevY) * 0.005, 0.12, 1.1);
+      prevX = e.clientX;
+      prevY = e.clientY;
+    });
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = clock.getDelta();
+      const t = clock.getElapsedTime();
+
+      // Player movement
+      const speed = 7.5 * dt;
+      let moveX = 0, moveZ = 0;
+      if (keys['KeyW'] || keys['ArrowUp']) moveZ -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) moveZ += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
+
+      if (moveX !== 0 || moveZ !== 0) {
+        const len = Math.hypot(moveX, moveZ);
+        moveX /= len; moveZ /= len;
+        player.position.x += moveX * speed;
+        player.position.z += moveZ * speed;
+        player.rotation.y = Math.atan2(moveX, moveZ);
+        player.position.y = Math.abs(Math.sin(t * 10)) * 0.12;
+      } else {
+        player.position.y = THREE.MathUtils.lerp(player.position.y, 0, 0.2);
+      }
+
+      // Subtle NPC breathing
+      elephant.position.y = Math.sin(t * 2) * 0.04;
+
+      // Smooth orbit around current story focus
+      const radius = 16;
+      const desiredCam = new THREE.Vector3(
+        camLookAt.x + Math.sin(yaw) * Math.cos(pitch) * radius,
+        camLookAt.y + Math.sin(pitch) * radius,
+        camLookAt.z + Math.cos(yaw) * Math.cos(pitch) * radius
+      );
+      camera.position.lerp(desiredCam, 0.06);
+      camera.lookAt(camLookAt);
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
